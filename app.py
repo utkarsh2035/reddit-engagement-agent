@@ -311,17 +311,32 @@ def save_community(data: dict[str, Any]) -> None:
         )
 
 
+
+def config_value(name: str, default: str = "") -> str:
+    try:
+        value = st.secrets.get(name)
+    except Exception:
+        value = None
+
+    if value is None or not str(value).strip():
+        value = os.getenv(name, default)
+
+    return str(value or default).strip()
+
+
 def gemini_text(prompt: str) -> str:
-    key = os.getenv("GEMINI_API_KEY", "").strip()
+    key = config_value("GEMINI_API_KEY")
     if not key:
-        raise RuntimeError("GEMINI_API_KEY is missing. Add it to the .env file and restart Streamlit.")
-    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+        raise RuntimeError("GEMINI_API_KEY is missing. Configure Streamlit Secrets.")
+
+    model = config_value("GEMINI_MODEL", "gemini-3.5-flash-lite")
     client = genai.Client(api_key=key)
     response = client.models.generate_content(model=model, contents=prompt)
     result = (response.text or "").strip()
     if not result:
         raise RuntimeError("Gemini returned an empty response.")
     return result
+
 
 
 def normalize_reddit_url(url: str) -> bool:
@@ -340,7 +355,7 @@ st.caption("Persistent, human-approved workflow: research notes → draft → yo
 
 with st.sidebar:
     st.header("Setup status")
-    st.write("Gemini drafting: " + ("✅ API key loaded" if os.getenv("GEMINI_API_KEY", "").strip() else "⚪ API key missing"))
+    st.write("Gemini drafting: " + ("✅ API key loaded" if config_value("GEMINI_API_KEY") else "⚪ API key missing"))
     st.write("Storage: Local SQLite database")
     st.write("Reddit connection: Not connected / API approval pending")
     st.write("Publishing: Manual only — approval required")
